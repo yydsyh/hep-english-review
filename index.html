@@ -1,7 +1,131 @@
-<!doctype html><html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hep · 英语口语复习本</title><style>:root{font-family:system-ui,-apple-system,sans-serif;color:#172033;background:#f6f7fb}*{box-sizing:border-box}body{margin:0}main{max-width:960px;margin:auto;padding:24px}h1{margin-bottom:5px}small,.muted{color:#68748b}.toolbar{display:flex;flex-wrap:wrap;gap:9px;margin:22px 0}input,select,button,textarea{font:inherit;border:1px solid #d8ddea;border-radius:10px;padding:11px;background:white}input{flex:1;min-width:180px}button{cursor:pointer}button:hover{background:#edf0ff}.card{background:white;border:1px solid #e0e5ef;border-radius:18px;padding:22px;margin:12px 0;box-shadow:0 5px 16px #17203308}.pill{display:inline-block;background:#edf0ff;color:#5543a5;border-radius:30px;padding:5px 11px;font-size:12px}.front{font-size:20px;margin:15px 0}.back{font-size:19px;line-height:1.6}.mark{background:#e8dcff;color:#5727a4;border-radius:5px;padding:2px 4px;font-weight:700}.notes{color:#6c5794;font-size:14px}.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:15px}.hidden{display:none}.stats{color:#53617b}details{margin-top:26px;background:white;padding:16px;border-radius:14px}textarea{width:100%;min-height:70px;margin:6px 0}label{display:block;margin-top:10px;font-size:14px}footer{margin:30px 0;color:#78849b;font-size:12px}</style></head><body><main><h1>📚 Hep · 英语口语复习本</h1><p class="muted">按话题练习 · 翻面回忆 · 重点 Chunk 高亮</p><div class="toolbar"><input id="search" placeholder="搜索中文、英文或 Chunk"><select id="topic"><option value="">全部话题</option></select><select id="status"><option value="">全部进度</option><option value="new">未复习</option><option value="again">需要巩固</option><option value="known">已掌握</option></select><button id="shuffle">随机排序</button></div><p class="stats" id="stats"></p><div id="cards"></div><details><summary>＋ 添加新卡片</summary><label>话题</label><input id="newtopic" placeholder="如：工作英语"><label>中文提示</label><textarea id="newfront"></textarea><label>英文答案</label><textarea id="newback"></textarea><label>重点 Chunk（须与英文中的文字一致）</label><input id="newchunk"><p><button id="add">添加到本机</button> <button id="export">导出卡片 JSON 备份</button> <label style="display:inline">导入 JSON <input id="import" type="file" accept=".json,application/json"></label></p><small>新增卡片和复习状态保存在当前浏览器。换设备前请导出备份；它们不会自动同步到 GitHub 或 ChatGPT。</small></details><footer>Hep · Practice a little, every day. 本站仅包含学习句子，不包含私人聊天记录。</footer></main><script>
-const seed=[{"id":1,"topic":"早餐与生活","front":"我早餐通常吃两个水煮蛋和一片全麦吐司。","back":"I usually have two boiled eggs and a slice of whole wheat toast.","chunk":"a slice of whole wheat toast"},{"id":2,"topic":"早餐与生活","front":"我更喜欢米饭，不太喜欢面条。","back":"I prefer rice to noodles.","chunk":"prefer rice to noodles"},{"id":3,"topic":"早餐与生活","front":"我不太喜欢咖啡。","back":"I'm not a big fan of coffee.","chunk":"not a big fan of"},{"id":4,"topic":"早餐与生活","front":"我通常喝温水，因为健康、便宜又容易获取。","back":"I usually drink warm water because it's healthy, cheap, and easy to get.","chunk":"easy to get"},{"id":5,"topic":"早餐与生活","front":"我通常自己做早餐。","back":"I usually make breakfast myself.","chunk":"make breakfast myself"},{"id":6,"topic":"早餐与生活","front":"这只是个简单的日常习惯。","back":"It's just an easy routine.","chunk":"an easy routine"},{"id":7,"topic":"通勤与工作","front":"我坐地铁上班，大约二十分钟。","back":"I take the subway to work. It takes about twenty minutes.","chunk":"It takes about twenty minutes"},{"id":8,"topic":"通勤与工作","front":"我通常在地铁上读电子书。","back":"I usually read e-books on the subway.","chunk":"on the subway"},{"id":9,"topic":"通勤与工作","front":"我同时在读三本不同的小说。","back":"I'm reading three different novels at the same time.","chunk":"at the same time"},{"id":10,"topic":"通勤与工作","front":"我喜欢西方和东方玄幻小说。","back":"I enjoy Western and Eastern fantasy novels.","chunk":"fantasy novels"},{"id":11,"topic":"餐厅与饮食","front":"我办公楼楼下有一家猪脚饭店。","back":"There's a pork knuckle rice restaurant downstairs in my office building.","chunk":"downstairs in my office building"},{"id":12,"topic":"餐厅与饮食","front":"上周末我提前准备了健康餐。","back":"I meal prepped healthy food last weekend.","chunk":"meal prepped"},{"id":13,"topic":"餐厅与饮食","front":"这些健康餐味道很淡。","back":"These healthy meals taste bland.","chunk":"taste bland"},{"id":14,"topic":"餐厅与饮食","front":"吃了两天之后，我又开始吃猪脚饭了。","back":"After two days of that, I started eating pork knuckle rice again.","chunk":"started eating"},{"id":15,"topic":"餐厅与饮食","front":"我觉得我有点吃腻了。","back":"I think I'm getting a little tired of it.","chunk":"getting a little tired of"},{"id":16,"topic":"餐厅与饮食","front":"明天我可能试试一家面馆。","back":"I might try a noodle restaurant tomorrow.","chunk":"I might try"},{"id":17,"topic":"餐厅与饮食","front":"楼下有很多不同的餐厅。","back":"There are lots of different restaurants downstairs.","chunk":"lots of different"},{"id":18,"topic":"餐厅与饮食","front":"如果不好吃，我会吃完，但可能不会再去。","back":"If it doesn't taste good, I'll finish it and probably won't go back.","chunk":"If it doesn't taste good"},{"id":19,"topic":"餐厅与饮食","front":"最近我午餐和晚餐都去那里吃。","back":"Recently, I've been going there for lunch and dinner.","chunk":"I've been going"},{"id":20,"topic":"餐厅与饮食","front":"过去两天我又一直在吃猪脚饭。","back":"For the past two days, I've been eating pork knuckle rice again.","chunk":"For the past two days"},{"id":21,"topic":"餐厅与饮食","front":"我已经连续三天吃它了。","back":"I've been eating it for three days.","chunk":"I've been eating"},{"id":22,"topic":"电影与休闲","front":"我觉得这不是一部好电影，因为有点无聊。","back":"I don't think it's a good movie because it's a little bit boring.","chunk":"I don't think"},{"id":23,"topic":"电影与休闲","front":"我可能休息一会儿，然后去健身房。","back":"I might take a short break and then go to the gym.","chunk":"take a short break"},{"id":24,"topic":"电影与休闲","front":"我要洗澡、刷牙、洗脸。","back":"I'm going to take a shower, brush my teeth, and wash my face.","chunk":"take a shower"},{"id":25,"topic":"表达与感受","front":"我现在更有自信了。","back":"I'm feeling more confident now.","chunk":"feeling more confident"},{"id":26,"topic":"表达与感受","front":"谢谢你提醒我。","back":"Thanks for reminding me.","chunk":"Thanks for reminding me"},{"id":27,"topic":"表达与感受","front":"我脑子里有很多事情。","back":"I have lots of things on my mind.","chunk":"on my mind"},{"id":28,"topic":"表达与感受","front":"我不知道怎样用英语自然流畅地表达自己。","back":"I don't know how to express myself naturally and smoothly in English.","chunk":"express myself"},{"id":29,"topic":"高频句型与 Chunks","front":"最近我一直在学英语。","back":"Lately, I've been learning English.","chunk":"I've been learning"},{"id":30,"topic":"高频句型与 Chunks","front":"过去三天我一直在学英语。","back":"For the past three days, I've been learning English.","chunk":"For the past three days"},{"id":31,"topic":"高频句型与 Chunks","front":"如果充电器不好用，我会退货。","back":"If the charger doesn't work well, I'll return it.","chunk":"If the charger doesn't work well"},{"id":32,"topic":"玄幻小说与阅读","front":"最近我一直在读西方和东方玄幻小说。","back":"Lately, I've been reading Western and Eastern fantasy novels.","chunk":"I've been reading"},{"id":33,"topic":"玄幻小说与阅读","front":"我喜欢关于魔法和骑士的玄幻小说。","back":"I enjoy fantasy novels about magic and knights.","chunk":"about magic and knights"},{"id":34,"topic":"玄幻小说与阅读","front":"这是一个玄幻故事，真的很有趣。","back":"It's a fantasy story, and it's really interesting.","chunk":"fantasy story"},{"id":35,"topic":"玄幻小说与阅读","front":"男主角是一名龙骑士。","back":"The main character is a dragon knight.","chunk":"dragon knight"},{"id":36,"topic":"玄幻小说与阅读","front":"他穿着厚重的盔甲。","back":"He wears heavy armor.","chunk":"heavy armor"},{"id":37,"topic":"玄幻小说与阅读","front":"他力大无穷。","back":"He's incredibly strong.","chunk":"incredibly strong"},{"id":38,"topic":"玄幻小说与阅读","front":"他手持一把巨剑。","back":"He carries a huge sword.","chunk":"carries a huge sword"},{"id":39,"topic":"玄幻小说与阅读","front":"他保护妹妹，而她爱着他。","back":"He protects his sister, and she loves him.","chunk":"protects his sister"},{"id":40,"topic":"玄幻小说与阅读","front":"他强大得几乎无人能敌。","back":"He's incredibly powerful and almost unbeatable.","chunk":"almost unbeatable"},{"id":41,"topic":"玄幻小说与阅读","front":"他妹妹与他没有血缘关系。","back":"His sister isn't related to him by blood.","chunk":"related to him by blood"},{"id":42,"topic":"玄幻小说与阅读","front":"主角和他的妹妹没有血缘关系。","back":"The main character and his sister aren't related by blood.","chunk":"related by blood"},{"id":43,"topic":"玄幻小说与阅读","front":"他是很多男生想在异世界成为的那种英雄。","back":"He's the kind of hero many guys would love to be in another world.","chunk":"would love to be"},{"id":44,"topic":"玄幻小说与阅读","front":"我很想成为英雄。","back":"I'd love to be a hero.","chunk":"I'd love to be"},{"id":45,"topic":"玄幻小说与阅读","front":"这个故事发生在一个魔法世界。","back":"The story is set in a magical world.","chunk":"is set in"},{"id":46,"topic":"玄幻小说与阅读","front":"主角拥有特殊能力。","back":"The main character has special powers.","chunk":"special powers"},{"id":47,"topic":"玄幻小说与阅读","front":"他能够使用魔法。","back":"He's able to use magic.","chunk":"able to"},{"id":48,"topic":"玄幻小说与阅读","front":"他必须保护自己关心的人。","back":"He has to protect the people he cares about.","chunk":"cares about"},{"id":49,"topic":"玄幻小说与阅读","front":"他从不轻易放弃。","back":"He never gives up easily.","chunk":"gives up"},{"id":50,"topic":"玄幻小说与阅读","front":"其他骑士都很敬佩他。","back":"The other knights look up to him.","chunk":"look up to"},{"id":51,"topic":"玄幻小说与阅读","front":"我特别喜欢这种故事。","back":"I'm really into this kind of story.","chunk":"really into"},{"id":52,"topic":"玄幻小说与阅读","front":"我迫不及待想读下一章了。","back":"I can't wait to read the next chapter.","chunk":"can't wait to"},{"id":53,"topic":"玄幻小说与阅读","front":"这本书越来越有趣。","back":"The book is getting more and more interesting.","chunk":"more and more interesting"},{"id":54,"topic":"玄幻小说与阅读","front":"如果我有魔法，我会探索那个世界。","back":"If I had magic, I'd explore that world.","chunk":"If I had magic"}];const store='hep-review-v1';let state;try{state=JSON.parse(localStorage.getItem(store))||{extra:[],ratings:{}}}catch(e){state={extra:[],ratings:{}}}let random=false;
-const el=id=>document.getElementById(id);const save=()=>localStorage.setItem(store,JSON.stringify(state));const all=()=>[...seed,...state.extra];const escape=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-function highlighted(c){let t=c.back,k=c.chunk||'';if(!k)return escape(t);let at=t.toLowerCase().indexOf(k.toLowerCase());return at<0?escape(t):escape(t.slice(0,at))+'<span class="mark">'+escape(t.slice(at,at+k.length))+'</span>'+escape(t.slice(at+k.length))}
-function render(){let opts=[...new Set(all().map(c=>c.topic))].sort();let selected=el('topic').value;el('topic').innerHTML='<option value="">全部话题</option>'+opts.map(t=>'<option>'+escape(t)+'</option>').join('');el('topic').value=selected;let q=el('search').value.toLowerCase(),t=el('topic').value,s=el('status').value;let a=all().filter(c=>(!t||c.topic===t)&&(!q||[c.front,c.back,c.chunk,c.topic].join(' ').toLowerCase().includes(q))&&(!s||(s==='new'?!state.ratings[c.id]:state.ratings[c.id]===s)));if(random)a.sort(()=>Math.random()-.5);el('stats').textContent=a.length+' 张 / 共 '+all().length+' 张 · 已掌握 '+Object.values(state.ratings).filter(x=>x==='known').length+' 张';el('cards').innerHTML=a.map(c=>'<article class="card"><span class="pill">'+escape(c.topic)+'</span> <small>#'+c.id+'</small><div class="front">'+escape(c.front)+'</div><button data-flip="'+c.id+'">翻面 · 查看英文</button><div class="hidden" id="answer-'+c.id+'"><p class="back">'+highlighted(c)+'</p><p class="notes">重点 Chunk：'+escape(c.chunk||'—')+'</p><div class="actions"><button data-rate="'+c.id+'" data-value="known">✓ 已掌握</button><button data-rate="'+c.id+'" data-value="again">× 需要巩固</button></div></div><small>状态：'+({known:'已掌握',again:'需要巩固'}[state.ratings[c.id]]||'未复习')+'</small></article>').join('')||'<p>没有符合条件的卡片。</p>'}
-el('cards').onclick=e=>{let b=e.target.closest('button');if(!b)return;if(b.dataset.flip){el('answer-'+b.dataset.flip).classList.toggle('hidden');b.textContent=b.textContent.startsWith('翻面')?'收起英文':'翻面 · 查看英文'}if(b.dataset.rate){state.ratings[b.dataset.rate]=b.dataset.value;save();render()}};['search','topic','status'].forEach(id=>el(id).addEventListener(id==='search'?'input':'change',render));el('shuffle').onclick=()=>{random=!random;render()};el('add').onclick=()=>{let topic=el('newtopic').value.trim(),front=el('newfront').value.trim(),back=el('newback').value.trim(),chunk=el('newchunk').value.trim();if(!topic||!front||!back){alert('请填写话题、中文和英文');return}state.extra.push({id:'u'+Date.now(),topic,front,back,chunk});save();['newtopic','newfront','newback','newchunk'].forEach(id=>el(id).value='');render()};el('export').onclick=()=>{let blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='hep-review-backup.json';a.click();URL.revokeObjectURL(a.href)};el('import').onchange=async e=>{try{let d=JSON.parse(await e.target.files[0].text());if(!Array.isArray(d.extra)||typeof d.ratings!=='object')throw Error();state=d;save();render();alert('导入成功')}catch(e){alert('备份格式不正确')}};render();
-</script></body></html>
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Hep · 英语口语复习本</title>
+  <link rel="icon" href="hep.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="cards.js" defer></script>
+  <script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="bar">
+    <a href="./" class="logo" aria-label="Hep 首页">
+      <img src="hep.svg" alt="">Hep
+    </a>
+    <nav aria-label="页面">
+      <button id="review" data-icon="stack" aria-pressed="true">复习</button>
+      <button id="library" data-icon="grid">卡片库</button>
+      <button id="favorites" data-icon="star">收藏</button>
+    </nav>
+    <div class="actions">
+      <button id="searchBtn" class="icon" data-icon="search" aria-label="搜索卡片" title="搜索卡片"></button>
+      <button id="new" class="primary" data-icon="plus" aria-label="添加卡片"><span>添加卡片</span></button>
+      <button id="more" class="icon" data-icon="more" aria-label="导入与导出" title="导入与导出"></button>
+    </div>
+  </div>
+</header>
+<main>
+  <div class="heading">
+    <h1>口语复习</h1>
+    <div class="filters">
+      <label class="select" data-icon="layers">
+        <span id="topicName">全部话题</span><i data-icon="down"></i>
+        <select id="topic" aria-label="选择话题"></select>
+      </label>
+      <label class="select" id="statusBox" hidden>
+        <span id="statusName">全部进度</span><i data-icon="down"></i>
+        <select id="status" aria-label="选择进度">
+          <option value="">全部进度</option><option value="new">未复习</option>
+          <option value="again">需要巩固</option><option value="known">已掌握</option>
+        </select>
+      </label>
+      <button id="shuffle" data-icon="shuffle" aria-pressed="false">随机</button>
+    </div>
+  </div>
+  <div id="searchBox" hidden>
+    <i data-icon="search"></i>
+    <input type="search" placeholder="搜索中文、英文或重点短语" id="search" aria-label="搜索卡片">
+    <button class="icon" id="clear" aria-label="关闭搜索" data-icon="close"></button>
+  </div>
+  <section id="practice" aria-label="闪卡">
+    <div class="progress">
+      <span class="count"><b id="position"></b><span id="total"></span></span>
+      <progress id="track" aria-label="当前卡片位置"></progress>
+      <span class="known"><i data-icon="check"></i>已掌握 <b id="mastered"></b></span>
+    </div>
+    <div class="deck">
+      <article id="card">
+        <section class="face front" id="front">
+          <div class="cardTop"></div>
+          <div class="question">
+            <svg class="quotes" viewBox="0 0 50 38" aria-hidden="true"><path fill="currentColor" d="M21 2C8 3 1 13 1 25c0 7 4 11 10 11s10-4 10-10c0-5-4-9-10-9 1-5 5-9 10-10zm27 0C35 3 28 13 28 25c0 7 4 11 10 11s10-4 10-10c0-5-4-9-10-9 1-5 5-9 10-10z"/></svg>
+            <h2 id="prompt"></h2>
+          </div>
+          <button class="hint" data-icon="flip" aria-label="翻面查看英文">点击卡片翻面</button>
+        </section>
+        <section class="face back" id="back" inert>
+          <div class="cardTop"></div>
+          <div class="answer">
+            <h2 lang="en" id="sentence"></h2>
+            <p id="ipa" lang="en-US"></p>
+          </div>
+          <aside id="explanation">
+            <h3 data-icon="book">短语注解</h3>
+            <div class="chunkRow"><strong lang="en" id="chunk"></strong><button data-icon="volume" class="icon" id="sayChunk" aria-label="朗读短语"></button><span id="meaning"></span></div>
+            <p id="note"></p>
+          </aside>
+          <button class="hint" data-icon="flip">返回中文</button>
+        </section>
+      </article>
+    </div>
+    <div class="controls">
+      <button id="prev" class="circle" aria-label="上一张" data-icon="left"></button>
+      <button id="again" data-icon="repeat">需要巩固</button>
+      <button id="known" class="primary" data-icon="check">已掌握</button>
+      <button id="next" class="circle" aria-label="下一张" data-icon="right"></button>
+    </div>
+    <div class="keys">
+      <span><kbd>←</kbd><kbd>→</kbd> 切换卡片</span>
+      <span><kbd>Space</kbd> 翻面</span>
+      <span><kbd>S</kbd> 发音</span>
+      <span><kbd>F</kbd> 收藏</span>
+    </div>
+  </section>
+  <section id="catalog" hidden><div id="results"></div><div id="list"></div></section>
+  <div id="empty" hidden>
+    <i data-icon="stack"></i><h2 id="emptyTitle"></h2><button id="reset" class="primary">查看全部卡片</button>
+  </div>
+</main>
+<template id="topTemplate">
+  <span class="tag"><i></i><span></span></span>
+  <span class="rating"></span>
+  <button class="icon speak" data-icon="volume" title="朗读英文" aria-label="朗读英文"></button>
+  <button class="icon favorite" data-icon="star" title="收藏卡片" aria-label="收藏卡片"></button>
+</template>
+<dialog id="editor">
+  <div class="dialogHeading"><h2>添加卡片</h2><button class="icon dismiss" data-icon="close" aria-label="关闭"></button></div>
+  <form id="newCard">
+    <label>话题<input name="topic" list="topics" placeholder="例如，工作英语" required maxlength="40"></label>
+    <datalist id="topics"></datalist>
+    <label>中文提示<textarea name="front" rows="2" required></textarea></label>
+    <label>英文答案<textarea name="back" rows="2" required lang="en"></textarea></label>
+    <label>整句音标<input name="ipa" placeholder="选填，美式 IPA"></label>
+    <label>重点短语<input name="chunk" placeholder="选填，须与英文原文一致"></label>
+    <label>中文释义<input name="meaning" placeholder="选填"></label>
+    <label>用法注解<textarea name="note" rows="2" placeholder="选填，写下搭配、语法或例句"></textarea></label>
+    <button class="primary">保存卡片</button>
+  </form>
+</dialog>
+<dialog id="backup">
+  <div class="dialogHeading"><h2>数据备份</h2><button class="icon dismiss" data-icon="close" aria-label="关闭"></button></div>
+  <p>新增卡片、复习进度和收藏保存在当前浏览器。更换设备前，请先导出 JSON 备份。</p>
+  <button id="export" class="primary">导出备份</button>
+  <button id="upload">导入备份</button>
+  <input type="file" id="import" accept=".json,application/json" hidden>
+</dialog>
+<div id="toast" role="status"></div>
+</body>
+</html>
