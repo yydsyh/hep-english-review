@@ -43,15 +43,28 @@ const topicIcons = {
 };
 const storageKey = "hep-review-v1";
 const labels = {known:"已掌握",again:"需要巩固"};
+// Level 0 is a short retry. Each successful recall moves up one interval.
+const retryMinutes = 10;
+const intervalDays = [1,3,7,14,30,60,90];
+function intervalLabel(level) {
+  return level === 0 ? retryMinutes + " 分钟后" : intervalDays[level-1] + " 天后";
+}
+function scheduleReview(level,now) {
+  const minutes = level === 0 ? retryMinutes : intervalDays[level-1] * 24 * 60;
+  return {level,dueAt:now + minutes * 60000};
+}
+const dueDate = new Intl.DateTimeFormat("zh-CN", {
+  month:"long", day:"numeric", hour:"2-digit", minute:"2-digit", hourCycle:"h23"
+});
 let toastTimer;
-function notify(text) {
-  $("toast").textContent = text;
+function notify(text,target = $("toast")) {
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => $("toast").textContent = "", 2400);
+  $("toast").textContent = $("reviewNotice").textContent = "";
+  target.textContent = text;
+  toastTimer = setTimeout(() => target.textContent = "", 2400);
 }
 
-function parseBackup(text) {
-  const data = JSON.parse(text);
+function readState(data) {
   if (!Array.isArray(data.extra) || !data.ratings || typeof data.ratings !== "object" ||
       Array.isArray(data.ratings) || !Array.isArray(data.favorites ?? [])) throw Error();
   const ids = new Set(seed.map(c => String(c.id)));
@@ -61,19 +74,44 @@ function parseBackup(text) {
         !["ipa","chunk","meaning","note"].every(k => c[k] == null || typeof c[k] === "string")) throw Error();
     ids.add(c.id);
   }
-  for (const [id,value] of Object.entries(data.ratings)) {
+  const legacy = data.schedule === undefined;
+  const ratings = Object.entries(data.ratings);
+  if (!legacy && (!data.schedule || typeof data.schedule !== "object" ||
+      Array.isArray(data.schedule) || Object.keys(data.schedule).length !== ratings.length)) throw Error();
+  const schedule = {};
+  const now = Date.now();
+  for (const [id,value] of ratings) {
     if (!ids.has(id) || !["known","again"].includes(value)) throw Error();
+    if (legacy) {
+      // Earlier backups only recorded the last rating, with no timestamps.
+      schedule[id] = value === "known" ? scheduleReview(1,now) : {level:0,dueAt:now};
+      continue;
+    }
+    const {level,dueAt} = data.schedule[id];
+    if (!Number.isInteger(level) || level < 0 || level > intervalDays.length ||
+        (level === 0) !== (value === "again") || !Number.isSafeInteger(dueAt) ||
+        dueAt < 0 || !Number.isFinite(new Date(dueAt).getTime())) throw Error();
+    schedule[id] = {level,dueAt};
   }
-  return {extra:data.extra,ratings:data.ratings,favorites:(data.favorites || []).filter(id => ids.has(String(id)))};
+  const favorites = (data.favorites || []).filter(id => ids.has(String(id)));
+  return {extra:data.extra,ratings:data.ratings,schedule,favorites};
 }
-let state = {extra:[],ratings:{},favorites:[]};
+let state = {extra:[],ratings:{},schedule:{},favorites:[]};
 let canSave = true;
-try {
-  const data = localStorage.getItem(storageKey);
-  if (data) state = parseBackup(data);
-} catch {
-  canSave = false;
-  notify("本机数据无法读取，本次更改仅在当前页面有效");
+function loadState() {
+  try {
+    const saved = localStorage.getItem(storageKey);
+    if (!saved) return false;
+    const data = JSON.parse(saved);
+    state = readState(data);
+    canSave = true;
+    if (data.schedule === undefined) save();
+    return true;
+  } catch {
+    canSave = false;
+    notify("本机数据无法读取，本次更改仅在当前页面有效");
+    return false;
+  }
 }
 function save() {
   try {
@@ -83,8 +121,14 @@ function save() {
 }
 const all = () => [...seed,...state.extra];
 const starred = card => state.favorites.includes(card.id);
+const dueAt = card => state.schedule[card.id]?.dueAt;
+const isDue = (card,now) => (dueAt(card) ?? 0) <= now;
+const nextLevel = card => Math.min((state.schedule[card.id]?.level ?? 0) + 1,intervalDays.length);
 let mode = "review";
 let deck = [];
+let waiting = [];
+let dueTimer;
+let previewCard;
 let index = 0;
 let shuffled = false;
 let flipped = false;
@@ -146,9 +190,10 @@ function setStar(button,card) {
     if (starred(card)) state.favorites = state.favorites.filter(id => id !== card.id);
     else state.favorites.push(card.id);
     save();
-    if (mode === "favorites") rebuild();
-    else if (mode === "review") document.querySelectorAll(".cardTop .favorite").forEach(b => setStar(b,card));
-    else setStar(button,card);
+    if (mode === "review" || previewCard) {
+      document.querySelectorAll(".cardTop .favorite").forEach(b => setStar(b,card));
+    } else setStar(button,card);
+    if (mode === "favorites" || previewCard) rebuild();
   };
 }
 
@@ -194,21 +239,26 @@ function renderPrompt(text) {
     } else prompt.append(segment);
   }
 }
-function showCard() {
-  const card = deck[index];
-  $("card").classList.add("instant");
-  setFace(false);
+function updateProgress() {
+  const newCount = deck.filter(card => !state.schedule[card.id]).length;
   $("position").textContent = String(index+1).padStart(2,"0");
   $("total").textContent = "/ " + String(deck.length).padStart(2,"0");
   $("track").max = deck.length;
   $("track").value = index+1;
-  $("mastered").textContent = deck.filter(c => state.ratings[c.id] === "known").length;
+  $("dueCount").textContent = deck.length - newCount;
+  $("newCount").textContent = newCount;
+  $("prev").disabled = $("next").disabled = deck.length === 1;
+}
+function renderCard(card,back) {
+  $("card").classList.add("instant");
+  setFace(back);
   for (const top of document.querySelectorAll(".cardTop")) {
     top.querySelector(".tag span").textContent = card.topic;
     top.querySelector(".tag i").replaceChildren(icon(topicIcons[card.topic] || "stack"));
     const badge = top.querySelector(".rating");
-    badge.dataset.value = state.ratings[card.id] || "";
-    badge.textContent = labels[state.ratings[card.id]] || "";
+    const rating = state.ratings[card.id];
+    badge.dataset.value = rating || "";
+    badge.textContent = mode === "review" && rating === "known" ? "到期复习" : labels[rating] || "";
     const button = top.querySelector(".speak");
     button.onclick = () => speak(card,"back",button);
     setStar(top.querySelector(".favorite"),card);
@@ -223,10 +273,16 @@ function showCard() {
   $("meaning").textContent = card.meaning || "";
   $("note").textContent = card.note || "";
   $("explanation").hidden = !card.chunk && !card.note && !card.meaning;
-  $("prev").disabled = $("next").disabled = deck.length === 1;
   // Flush the face reset before turning transitions back on for the next flip.
   void $("card").offsetWidth;
   $("card").classList.remove("instant");
+}
+function showCard() {
+  const card = deck[index];
+  updateProgress();
+  $("retryInterval").textContent = intervalLabel(0);
+  $("knownInterval").textContent = intervalLabel(nextLevel(card));
+  renderCard(card,false);
 }
 function move(by) {
   stopAudio();
@@ -235,21 +291,45 @@ function move(by) {
 }
 function rate(value) {
   const card = deck[index];
+  const level = value === "known" ? nextLevel(card) : 0;
   state.ratings[card.id] = value;
+  state.schedule[card.id] = scheduleReview(level,Date.now());
+  notify("上一张卡片将在 " + intervalLabel(level) + "再次出现",$("reviewNotice"));
   save();
-  if ($("status").value && $("status").value !== value) {
-    deck.splice(index,1);
-    if (!deck.length) return rebuild();
-    move(0);
-  } else move(1);
-  notify(value === "known" ? "已标记为掌握" : "已加入需要巩固");
+  deck.splice(index,1);
+  if (!deck.length) return rebuild();
+  if (!$("status").value || $("status").value === value) waiting.push(card);
+  planRefresh();
+  move(0);
 }
 $("prev").onclick = () => move(-1);
 $("next").onclick = () => move(1);
 $("again").onclick = () => rate("again");
 $("known").onclick = () => rate("known");
 
-function renderList() {
+// A scheduled card can still be read in the library without entering the review queue.
+function openCard(card) {
+  if (!isDue(card,Date.now())) {
+    stopAudio();
+    previewCard = card;
+    $("previewTitle").textContent = "下次复习 · " + dueDate.format(dueAt(card));
+    $("preview").append($("card"));
+    renderCard(card,true);
+    $("preview").showModal();
+    return;
+  }
+  $("searchBox").hidden = true;
+  $("search").value = "";
+  mode = "review";
+  rebuild(card.id);
+  window.scrollTo(0,0);
+}
+$("preview").onclose = () => {
+  stopAudio();
+  previewCard = null;
+  document.querySelector(".deck").append($("card"));
+};
+function renderList(now) {
   $("results").textContent = "共 " + deck.length + " 张卡片";
   $("list").replaceChildren();
   for (const card of deck) {
@@ -258,6 +338,9 @@ function renderList() {
     const open = document.createElement("button");
     const caption = document.createElement("small");
     caption.textContent = card.topic + " · " + (labels[state.ratings[card.id]] || "未复习");
+    if (state.schedule[card.id]) {
+      caption.textContent += isDue(card,now) ? " · 已到期" : " · 下次 " + dueDate.format(dueAt(card));
+    }
     const front = document.createElement("strong");
     front.textContent = card.front;
     const back = document.createElement("span");
@@ -265,13 +348,7 @@ function renderList() {
     back.lang = "en";
     highlight(back,card);
     open.append(caption,front,back);
-    open.onclick = () => {
-      $("searchBox").hidden = true;
-      $("search").value = "";
-      mode = "review";
-      rebuild(card.id);
-      window.scrollTo(0,0);
-    };
+    open.onclick = () => openCard(card);
     const star = document.createElement("button");
     star.className = "icon favorite";
     star.setAttribute("aria-label","收藏卡片");
@@ -287,12 +364,74 @@ function renderList() {
   }
 }
 function updateTopics() {
+  const selected = $("topic").value;
   const topics = [...new Set(all().map(c => c.topic))];
   $("topic").replaceChildren(new Option("全部话题",""),...topics.map(t => new Option(t,t)));
+  if (topics.includes(selected)) $("topic").value = selected;
   $("topics").replaceChildren(...topics.map(t => new Option(t,t)));
+}
+function byDueDate(a,b) {
+  // Scheduled reviews come before new cards, which retain their original order.
+  return (dueAt(a) ?? Number.MAX_SAFE_INTEGER) - (dueAt(b) ?? Number.MAX_SAFE_INTEGER);
+}
+function planRefresh() {
+  clearTimeout(dueTimer);
+  if (!waiting.length) return;
+  waiting.sort(byDueDate);
+  const delay = dueAt(waiting[0]) - Date.now();
+  // Browsers limit individual timers to about 24 days.
+  dueTimer = setTimeout(refreshDue,Math.min(delay,2147483647));
+}
+function refreshDue() {
+  const now = Date.now();
+  if (previewCard && isDue(previewCard,now)) $("previewTitle").textContent = "已到期";
+  if (!waiting.length) return;
+  if (!isDue(waiting[0],now)) return planRefresh();
+  if (!deck.length || mode !== "review") return rebuild();
+  // Keep the current card, its visible face and the rest of the shuffled order.
+  const arriving = waiting.filter(card => isDue(card,now));
+  waiting = waiting.slice(arriving.length);
+  deck.splice(index+1,0,...arriving);
+  updateProgress();
+  planRefresh();
+}
+function syncProgress() {
+  if (!loadState()) return refreshDue();
+  if (previewCard) $("preview").close();
+  updateTopics();
+  rebuild(deck[index]?.id);
+}
+window.addEventListener("storage",event => {
+  if (event.key === storageKey) syncProgress();
+});
+window.addEventListener("pageshow",event => {
+  if (event.persisted) syncProgress();
+  else refreshDue();
+});
+window.addEventListener("focus",refreshDue);
+document.addEventListener("visibilitychange",() => {
+  if (!document.hidden) refreshDue();
+});
+function renderEmpty() {
+  const reviewing = mode === "review";
+  const filtered = reviewing && ($("topic").value || $("status").value);
+  $("emptyIcon").classList.toggle("complete",reviewing);
+  $("emptyIcon").replaceChildren(icon(reviewing ? "check" : "stack"));
+  $("nextReview").hidden = !reviewing || !waiting.length;
+  $("reset").textContent = filtered ? "查看全部待复习卡片" : "查看卡片库";
+  $("reset").onclick = () => switchView(filtered ? "review" : "library");
+  if (reviewing) {
+    $("emptyTitle").textContent = filtered ? "当前筛选下暂无待复习卡片" : "本轮复习完成";
+    if (waiting.length) $("nextReview").textContent = "下次复习 · " + dueDate.format(dueAt(waiting[0]));
+  } else {
+    $("emptyTitle").textContent = mode === "favorites" && !state.favorites.length ?
+      "点击卡片上的星标，收藏想复习的句子" : "没有符合条件的卡片";
+  }
 }
 function rebuild(selectedId) {
   stopAudio();
+  $("reviewNotice").textContent = "";
+  const now = Date.now();
   const practicing = mode === "review";
   const status = $("status").value;
   const topic = $("topic").value;
@@ -303,6 +442,12 @@ function rebuild(selectedId) {
     (mode !== "favorites" || starred(c)) &&
     (!query || [c.topic,c.front,c.back,c.chunk,c.meaning,c.note].join(" ").toLowerCase().includes(query))
   );
+  waiting = deck.filter(card => !isDue(card,now));
+  planRefresh();
+  if (practicing) {
+    deck = deck.filter(card => isDue(card,now));
+    if (!shuffled) deck.sort(byDueDate);
+  }
   if (practicing && shuffled) {
     for (let i=deck.length-1;i>0;i--) {
       const j = Math.floor(Math.random()*(i+1));
@@ -322,11 +467,9 @@ function rebuild(selectedId) {
   $("practice").hidden = !practicing || !deck.length;
   $("catalog").hidden = practicing || !deck.length;
   $("empty").hidden = !!deck.length;
-  $("emptyTitle").textContent = mode === "favorites" && !state.favorites.length ?
-    "点击卡片上的星标，收藏想复习的句子" : "没有符合条件的卡片";
-  if (!deck.length) return;
+  if (!deck.length) return renderEmpty();
   if (practicing) showCard();
-  else renderList();
+  else renderList(now);
 }
 function switchView(next,selectedId) {
   mode = next;
@@ -335,11 +478,10 @@ function switchView(next,selectedId) {
   rebuild(selectedId);
 }
 for (const tab of document.querySelectorAll("nav button")) {
-  tab.onclick = () => switchView(tab.id,deck[index]?.id);
+  tab.onclick = () => switchView(tab.id,tab.id === mode ? deck[index]?.id : undefined);
 }
 $("topic").onchange = $("status").onchange = $("search").oninput = () => rebuild();
 $("shuffle").onclick = () => {shuffled = !shuffled;rebuild();};
-$("reset").onclick = () => switchView("library");
 $("searchBtn").onclick = () => {
   if (mode === "review") switchView("library");
   $("searchBox").hidden = false;
@@ -401,7 +543,7 @@ $("import").onchange = async e => {
   if (!file) return;
   let data;
   try {
-    data = parseBackup(await file.text());
+    data = readState(JSON.parse(await file.text()));
   } catch {
     alert("备份格式不正确，请选择 Hep 导出的 JSON 文件。");
     return;
@@ -433,5 +575,6 @@ document.addEventListener("keydown",e => {
   e.preventDefault();
   if (!e.repeat) shortcuts[e.code]();
 });
+loadState();
 updateTopics();
 rebuild();
