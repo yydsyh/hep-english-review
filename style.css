@@ -107,10 +107,10 @@ mark {color:#006fe9;background:#e7f3ff;padding:1px 3px;border-radius:6px;box-dec
 #explanation h3 {font-size:14px;color:var(--blue);display:flex;align-items:center;gap:7px}
 #explanation h3 .svg {width:17px}
 .chunkRow {margin-top:5px;gap:6px;flex-wrap:wrap}
-#chunk {font-size:18px}
-#sayChunk {width:30px;min-height:30px;color:#1379ed}
-#sayChunk .svg {width:17px}
-#meaning {font-size:15px;font-weight:500}
+.chunkRow strong {font-size:18px}
+.chunkRow .icon {width:30px;min-height:30px;color:#1379ed}
+.chunkRow .svg {width:17px}
+.chunkRow span {font-size:15px;font-weight:500}
 #note {color:#59677e;font-size:15px;line-height:1.75;margin:5px 0}
 .controls {position:relative;justify-content:center;gap:18px;margin-top:56px}
 #reviewNotice {position:absolute;bottom:calc(100% + 5px);font-size:12px;line-height:16px;color:#52647e}
@@ -207,7 +207,7 @@ dialog button:not(.icon) {width:100%;margin-top:10px}
   .answer {margin:14px 0 18px}
   #sentence {font-size:23px;text-wrap:pretty}
   #ipa {font-size:15px}
-  #chunk {font-size:16px}
+  .chunkRow strong {font-size:16px}
   #note {font-size:14px}
   .back {padding-bottom:8px}
   .controls {gap:8px;margin:42px auto 0;max-width:470px}

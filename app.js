@@ -39,7 +39,8 @@ for (const top of document.querySelectorAll(".cardTop")) {
 document.querySelectorAll("[data-icon]").forEach(el => el.prepend(icon(el.dataset.icon)));
 const topicIcons = {
   "早餐与生活":"coffee", "通勤与工作":"work", "餐厅与饮食":"food", "电影与休闲":"film",
-  "表达与感受":"chat", "高频句型与 Chunks":"layers", "玄幻小说与阅读":"book"
+  "表达与感受":"chat", "高频句型与 Chunks":"layers", "玄幻小说与阅读":"book",
+  "团队活动":"chat", "语法与句型":"book", "构词规律":"layers"
 };
 const storageKey = "hep-review-v1";
 const labels = {known:"已掌握",again:"需要巩固"};
@@ -72,6 +73,8 @@ function readState(data) {
     if (typeof c.id !== "string" || !/^u[\w-]+$/.test(c.id) || ids.has(c.id) ||
         !["topic","front","back"].every(k => typeof c[k] === "string" && c[k].trim()) ||
         !["ipa","chunk","meaning","note"].every(k => c[k] == null || typeof c[k] === "string")) throw Error();
+    if (c.extraChunks != null && (!Array.isArray(c.extraChunks) || !c.extraChunks.every(part =>
+        typeof part?.chunk === "string" && (part.meaning == null || typeof part.meaning === "string")))) throw Error();
     ids.add(c.id);
   }
   const legacy = data.schedule === undefined;
@@ -150,7 +153,7 @@ function stopAudio() {
   previous.audio?.pause();
   if (previous.speech) synth.cancel();
 }
-function speak(card,part,button) {
+function speak(card,part,button,text = card[part]) {
   const toggle = playback?.button === button;
   stopAudio();
   if (toggle) return;
@@ -170,7 +173,7 @@ function speak(card,part,button) {
   }
   refreshVoices();
   if (synth && window.SpeechSynthesisUtterance && (voices.length || typeof card.id === "string")) {
-    const speech = current.speech = new SpeechSynthesisUtterance(card[part]);
+    const speech = current.speech = new SpeechSynthesisUtterance(text);
     speech.lang = "en-US";
     speech.voice = voices.find(v => v.lang === "en-US" && v.localService) ||
                    voices.find(v => v.lang === "en-US") || voices[0] || null;
@@ -197,16 +200,43 @@ function setStar(button,card) {
   };
 }
 
+// The original card fields hold the first phrase. Further phrases follow in reading order.
+function chunksFor(card) {
+  return [card,...(card.extraChunks || [])];
+}
 function highlight(target,card) {
-  const chunk = card.chunk;
-  const at = chunk ? card.back.toLowerCase().indexOf(chunk.toLowerCase()) : -1;
-  if (at < 0) {
-    target.textContent = card.back;
-    return;
+  const answer = card.back.toLowerCase();
+  let cursor = 0;
+  target.replaceChildren();
+  for (const {chunk} of chunksFor(card)) {
+    if (!chunk) continue;
+    const at = answer.indexOf(chunk.toLowerCase(),cursor);
+    if (at < 0) continue;
+    const mark = document.createElement("mark");
+    mark.textContent = card.back.slice(at,at+chunk.length);
+    target.append(card.back.slice(cursor,at),mark);
+    cursor = at+chunk.length;
   }
-  const mark = document.createElement("mark");
-  mark.textContent = card.back.slice(at,at+chunk.length);
-  target.replaceChildren(card.back.slice(0,at),mark,card.back.slice(at+chunk.length));
+  target.append(card.back.slice(cursor));
+}
+function renderChunks(card) {
+  const list = $("chunkRows");
+  list.replaceChildren();
+  chunksFor(card).forEach(({chunk,meaning},i) => {
+    if (!chunk && !meaning) return;
+    const row = $("chunkTemplate").content.cloneNode(true);
+    row.querySelector("strong").textContent = chunk || "";
+    row.querySelector("span").textContent = meaning || "";
+    const button = row.querySelector("button");
+    button.hidden = !chunk;
+    button.append(icon("volume"));
+    button.setAttribute("aria-label","朗读短语 " + chunk);
+    const part = i === 0 ? "chunk" : "chunk-" + (i+1);
+    button.onclick = () => speak(card,part,button,chunk);
+    list.append(row);
+  });
+  $("note").textContent = card.note || "";
+  $("explanation").hidden = !list.childElementCount && !card.note;
 }
 function setFace(back) {
   flipped = back;
@@ -267,12 +297,7 @@ function renderCard(card,back) {
   highlight($("sentence"),card);
   $("ipa").textContent = card.ipa ? "/" + card.ipa.replace(/^\/|\/$/g,"") + "/" : "";
   $("ipa").hidden = !card.ipa;
-  $("chunk").textContent = card.chunk || "";
-  $("sayChunk").hidden = !card.chunk;
-  $("sayChunk").onclick = () => speak(card,"chunk",$("sayChunk"));
-  $("meaning").textContent = card.meaning || "";
-  $("note").textContent = card.note || "";
-  $("explanation").hidden = !card.chunk && !card.note && !card.meaning;
+  renderChunks(card);
   // Flush the face reset before turning transitions back on for the next flip.
   void $("card").offsetWidth;
   $("card").classList.remove("instant");
@@ -440,7 +465,8 @@ function rebuild(selectedId) {
     (!topic || c.topic === topic) &&
     (!status || (state.ratings[c.id] || "new") === status) &&
     (mode !== "favorites" || starred(c)) &&
-    (!query || [c.topic,c.front,c.back,c.chunk,c.meaning,c.note].join(" ").toLowerCase().includes(query))
+    (!query || [c.topic,c.front,c.back,c.note,...chunksFor(c).flatMap(p => [p.chunk,p.meaning])]
+      .join(" ").toLowerCase().includes(query))
   );
   waiting = deck.filter(card => !isDue(card,now));
   planRefresh();

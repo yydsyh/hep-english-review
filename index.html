@@ -5,9 +5,9 @@
   <meta name="viewport" content="width=device-width,initial-scale=1">
   <title>Hep · 英语口语复习本</title>
   <link rel="icon" href="hep.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="style.css?v=2">
-  <script src="cards.js" defer></script>
-  <script src="app.js?v=2" defer></script>
+  <link rel="stylesheet" href="style.css?v=3">
+  <script src="cards.js?v=20261222" defer></script>
+  <script src="app.js?v=3" defer></script>
 </head>
 <body>
 <header>
@@ -74,7 +74,7 @@
           </div>
           <aside id="explanation">
             <h3 data-icon="book">短语注解</h3>
-            <div class="chunkRow"><strong lang="en" id="chunk"></strong><button data-icon="volume" class="icon" id="sayChunk" aria-label="朗读短语"></button><span id="meaning"></span></div>
+            <div id="chunkRows"></div>
             <p id="note"></p>
           </aside>
           <button class="hint" data-icon="flip">返回中文</button>
@@ -109,6 +109,13 @@
     <button id="reset" class="primary">查看全部卡片</button>
   </div>
 </main>
+<template id="chunkTemplate">
+  <div class="chunkRow">
+    <strong lang="en"></strong>
+    <button class="icon" type="button"></button>
+    <span></span>
+  </div>
+</template>
 <template id="topTemplate">
   <span class="tag"><i></i><span></span></span>
   <span class="rating"></span>
